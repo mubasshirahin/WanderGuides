@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in WanderGuides is broken or behaves unexpectedly
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please do not include passwords, tokens or real personal data.
+  - type: dropdown
+    id: role
+    attributes:
+      label: Signed in as
+      options:
+        - Guest (not signed in)
+        - Tourist
+        - Guide
+        - Admin
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Sign up / login / Google sign-in
+        - Explore guides / browse tours
+        - Bookings and payments
+        - Custom tour requests and bids
+        - Chat and notifications
+        - Reviews and verification
+        - Guide dashboard / tour packages / calendar
+        - Admin analytics and directory
+        - Database scripts, migrations or seed
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Log in as rafi.demo@example.com
+        2. Open Browse Tours and pick a package
+        3. Book it for ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include the HTTP status and error message if you have them.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "Windows 11, Chrome 131, Node 22, SQL Server 2022 Express"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      render: shell

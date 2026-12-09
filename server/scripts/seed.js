@@ -148,14 +148,6 @@ async function run() {
   try {
     console.log('[seed] Starting database seed...');
 
-    const guides = [
-      { fullName: 'Alice Walker', email: 'alice@example.com', password: 'password', role: 'guide', city: 'NY' },
-      { fullName: 'Bob Stone', email: 'bob@example.com', password: 'password', role: 'guide', city: 'SF' },
-      { fullName: 'Carlos Diaz', email: 'carlos@example.com', password: 'password', role: 'guide', city: 'LA' },
-      { fullName: 'Diana Prince', email: 'diana@example.com', password: 'password', role: 'guide', city: 'Chicago' },
-      { fullName: 'Evan Blake', email: 'evan@example.com', password: 'password', role: 'guide', city: 'Miami' },
-    ];
-
     // Clearly fictional local demo listings so Explore Guides and Browse Tours
     // have useful content immediately after running the seed command.
     const demoGuides = [
@@ -189,20 +181,17 @@ async function run() {
       },
     ];
 
+    // One local traveller and one international visitor, so both kinds of
+    // tourist the platform serves appear in the demo.
     const tourists = [
-      { fullName: 'Frank Guest', email: 'frank@example.com', password: 'password', role: 'tourist' },
-      { fullName: 'Grace Lee', email: 'grace@example.com', password: 'password', role: 'tourist' },
+      { fullName: 'Rafi Chowdhury', email: 'rafi.demo@example.com', password: 'password', role: 'tourist' },
+      { fullName: 'Emma Clarke', email: 'emma.demo@example.com', password: 'password', role: 'tourist' },
     ];
 
     const guideIds = {};
-    for (const g of guides) {
-      const id = await ensureUser(g);
-      guideIds[g.email] = id;
-      console.log(`[seed] Guide ensured: ${g.email} -> ${id}`);
-    }
-
     for (const guide of demoGuides) {
       const id = await ensureUser(guide);
+      guideIds[guide.email] = id;
       const listingId = await ensureGuideListing(id, guide);
       const tourId = await ensureGuideTour(id, guide.tour);
       console.log(`[seed] Demo guide and tour ensured: ${guide.fullName} -> ${listingId}/${tourId}`);
@@ -215,10 +204,13 @@ async function run() {
       console.log(`[seed] Tourist ensured: ${t.email} -> ${id}`);
     }
 
+    // Amounts are in BDT: the guide's daily rate times the number of days.
+    // Reviewed bookings are 'completed', matching the rule that tourists
+    // review a booking only after the tour is done.
     const bookings = [
-      { touristEmail: 'frank@example.com', guideEmail: 'alice@example.com', startDate: '2026-09-01', endDate: '2026-09-03', totalAmount: 300.00 },
-      { touristEmail: 'grace@example.com', guideEmail: 'bob@example.com', startDate: '2026-09-10', endDate: '2026-09-12', totalAmount: 450.00 },
-      { touristEmail: 'frank@example.com', guideEmail: 'carlos@example.com', startDate: '2026-10-05', endDate: '2026-10-07', totalAmount: 200.00 },
+      { touristEmail: 'rafi.demo@example.com', guideEmail: 'amina.demo@example.com', startDate: '2026-10-03', endDate: '2026-10-05', totalAmount: 10500.00, status: 'completed' },
+      { touristEmail: 'emma.demo@example.com', guideEmail: 'nusrat.demo@example.com', startDate: '2026-11-14', endDate: '2026-11-15', totalAmount: 8400.00, status: 'completed' },
+      { touristEmail: 'emma.demo@example.com', guideEmail: 'tanvir.demo@example.com', startDate: '2027-02-20', endDate: '2027-02-20', totalAmount: 4000.00 },
     ];
 
     const bookingIds = {};
@@ -239,18 +231,18 @@ async function run() {
 
     const reviews = [
       {
-        bookingId: bookingIds['frank@example.com:alice@example.com'],
-        touristId: touristIds['frank@example.com'],
-        guideId: guideIds['alice@example.com'],
+        bookingId: bookingIds['rafi.demo@example.com:amina.demo@example.com'],
+        touristId: touristIds['rafi.demo@example.com'],
+        guideId: guideIds['amina.demo@example.com'],
         rating: 5,
-        comment: 'Excellent guide—friendly, knowledgeable, and well organized.',
+        comment: 'Knew every lane in Old Dhaka and found food stalls I would never have tried alone.',
       },
       {
-        bookingId: bookingIds['grace@example.com:bob@example.com'],
-        touristId: touristIds['grace@example.com'],
-        guideId: guideIds['bob@example.com'],
+        bookingId: bookingIds['emma.demo@example.com:nusrat.demo@example.com'],
+        touristId: touristIds['emma.demo@example.com'],
+        guideId: guideIds['nusrat.demo@example.com'],
         rating: 4,
-        comment: 'Great local recommendations and a very enjoyable tour.',
+        comment: 'A calm, well planned day in the tea gardens and a lovely boat trip at Ratargul.',
       },
     ];
 
