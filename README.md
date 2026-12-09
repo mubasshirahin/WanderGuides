@@ -28,7 +28,7 @@ book a date, chat in real time and leave reviews. Guides manage their tours, cal
   <img src="https://img.shields.io/github/repo-size/mubasshirahin/WanderGuides?style=flat-square" alt="Repo size" />
 </p>
 
-[About](#about) · [Features](#features) · [Screenshots](#screenshots) · [Design docs](#design-documentation) · [Tech stack](#tech-stack) · [Getting started](#getting-started) · [API](#api-overview) · [CI/CD](#cicd)
+[About](#about) · [Features](#features) · [Database concepts](#database-concepts) · [Screenshots](#screenshots) · [Design docs](#design-documentation) · [Tech stack](#tech-stack) · [Getting started](#getting-started) · [API](#api-overview) · [CI/CD](#cicd)
 
 </div>
 
@@ -107,6 +107,40 @@ Prices are shown in Bangladeshi taka and the demo data covers **Dhaka, Sylhet, C
 </tr>
 </table>
 
+## Database concepts
+
+WanderGuides was built as a **database course project** on Microsoft SQL Server, written as raw T-SQL with no ORM. The concepts below are used in the running application, not only in demo scripts. [**Database concepts in practice**](docs/09-database-concepts.md) shows each one with the real SQL.
+
+| Concept | Where it is used |
+| --- | --- |
+| **Transactions** (`BEGIN` / `COMMIT` / `ROLLBACK`) | Booking creation, bid acceptance (4 changes at once), request cancellation and reviews run all-or-nothing |
+| **Isolation and locking** | Booking creation uses `SERIALIZABLE` with `UPDLOCK, HOLDLOCK` range locks, so two tourists cannot book the same guide for the same day |
+| **Optimistic concurrency** | Conditional `UPDATE … WHERE Status = 'pending'` plus a row-count check; a lost race returns `409` |
+| **Stored procedures** | `sp_CreateBooking`, `sp_AcceptBid`, `sp_SubmitReview`, `sp_CancelTourRequest` with `TRY…CATCH` and `THROW` |
+| **Triggers** | Recalculate guide rating, update the inbox preview, notify tourists and guides using `inserted` / `deleted` |
+| **Views** | `vw_BookingDetails` (self-join on `Users`, computed 48-hour cancel deadline), `vw_GuideEarnings`, `vw_MonthlyRevenue`, … |
+| **Joins** | `INNER`, `LEFT`, self-join, `FULL JOIN` and `CROSS JOIN` + `CROSS APPLY STRING_SPLIT` in admin analytics |
+| **Aggregation** | `GROUP BY … HAVING` for top cities; `SUM(CASE …)`, `MIN/MAX/AVG` per month |
+| **Subqueries** | Correlated bid counts; `NOT EXISTS` to hide guides who are busy on a date |
+| **Constraints and indexes** | PK, FK, `CHECK` on every status enum, `UNIQUE`, and **filtered unique indexes** (one review per booking, one pending verification per guide) |
+| **Pagination** | `OFFSET … FETCH NEXT` on list endpoints; keyset paging for chat history |
+| **Security** | Every query is parameterized through the `mssql` driver |
+
+```mermaid
+sequenceDiagram
+    participant A as Tourist A
+    participant DB as SQL Server
+    participant B as Tourist B
+    A->>DB: BEGIN TRAN (SERIALIZABLE)<br/>SELECT … WITH (UPDLOCK, HOLDLOCK)
+    B->>DB: BEGIN TRAN<br/>SELECT … WITH (UPDLOCK, HOLDLOCK)
+    Note over B,DB: B waits for A's range lock
+    A->>DB: INSERT booking · COMMIT
+    DB-->>B: overlap found
+    B->>DB: ROLLBACK → 409 already booked
+```
+
+Live demo scripts for SSMS: [`db/transaction_demo.sql`](db/transaction_demo.sql) (COMMIT and ROLLBACK) and [`db/procedure_demo.sql`](db/procedure_demo.sql) (procedure → view → trigger).
+
 ## Screenshots
 
 <div align="center">
@@ -136,6 +170,7 @@ The [`docs/`](docs/README.md) folder holds the full software engineering documen
 | 🏗️ | [Architecture](docs/06-architecture.md) | Layered architecture, **component** and **deployment** diagrams, CI/CD, security, RBAC |
 | 🔌 | [API reference](docs/07-api-reference.md) | 79 REST endpoints and 10 Socket.IO events, with roles and error codes |
 | 🧪 | [Testing and plan](docs/08-testing-and-project-plan.md) | Test cases, traceability matrix, **Gantt chart** |
+| 🛢️ | [Database concepts](docs/09-database-concepts.md) | Transactions, isolation and locking, procedures, triggers, views, joins, constraints, with real SQL |
 
 <details>
 <summary><b>Preview: Entity Relationship Diagram</b></summary>

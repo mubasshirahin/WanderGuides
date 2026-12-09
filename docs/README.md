@@ -20,6 +20,7 @@ Every diagram on these pages was written from the actual source code: the SQL sc
 | 6 | [**System Architecture**](06-architecture.md) | Layered architecture, **component diagram**, **deployment diagram**, CI/CD pipeline, security design, RBAC matrix |
 | 7 | [**REST API Reference**](07-api-reference.md) | All 79 endpoints and 10 Socket.IO events with auth, roles, parameters and error codes |
 | 8 | [**Testing and Project Plan**](08-testing-and-project-plan.md) | Automated and manual test cases, requirements traceability matrix, **Gantt chart**, future work |
+| 9 | [**Database Concepts in Practice**](09-database-concepts.md) | Transactions and ACID, isolation levels and locks, optimistic concurrency, procedures, triggers, views, joins, aggregation, constraints, indexes, with the real SQL |
 
 ## Diagram index
 
@@ -43,5 +44,6 @@ Every diagram on these pages was written from the actual source code: the SQL sc
 | Deployment diagram | UML structural | [6.3](06-architecture.md#63-deployment-diagram) |
 | CI/CD pipeline | DevOps | [6.4](06-architecture.md#64-cicd-pipeline) |
 | Gantt chart | Project management | [8.4](08-testing-and-project-plan.md#84-project-timeline) |
+| Transaction flow, locking sequence, trigger flow | Database | [9.1, 9.2, 9.5](09-database-concepts.md) |
 
 > All diagrams are written in [Mermaid](https://mermaid.js.org/), so GitHub renders them directly and they can be edited as text next to the code.
