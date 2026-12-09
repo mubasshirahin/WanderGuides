@@ -105,7 +105,7 @@ const statements = [
      GuideUserId INT NOT NULL,
      CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      CONSTRAINT FK_TouristFavoriteGuides_Tourist_UI FOREIGN KEY (TouristUserId) REFERENCES Users(Id) ON DELETE CASCADE,
-     CONSTRAINT FK_TouristFavoriteGuides_Guide_UI FOREIGN KEY (GuideUserId) REFERENCES Users(Id) ON DELETE CASCADE,
+     CONSTRAINT FK_TouristFavoriteGuides_Guide_UI FOREIGN KEY (GuideUserId) REFERENCES Users(Id),
      CONSTRAINT UQ_TouristFavoriteGuides_Pair_UI UNIQUE (TouristUserId, GuideUserId)
    )`,
   `IF OBJECT_ID('TouristNotifications', 'U') IS NULL
