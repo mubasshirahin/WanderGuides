@@ -68,7 +68,13 @@ async function ensureGuideListing(userId, guide) {
   return rows[0].Id;
 }
 
-async function ensureGuideTour(guideId, tour) {
+async function ensureGuideTour(guideId, tourInput) {
+  // Optional columns default to NULL so every tour binds the same parameters.
+  const tour = {
+    description: null, category: null, difficulty: null, meetingPoint: null, included: null,
+    highlights: null, languages: null, imageUrl: null, itinerary: null,
+    ...tourInput,
+  };
   const existing = await query(
     'SELECT Id FROM GuideTours WHERE GuideId = @guideId AND Title = @title',
     { guideId, title: tour.title }
