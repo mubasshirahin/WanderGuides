@@ -1,0 +1,205 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    name: Client build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload client bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-dist
+          path: client/dist
+          retention-days: 7
+
+  server:
+    name: Server tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax check
+        run: |
+          find . -name '*.js' -not -path './node_modules/*' -print0 \
+            | xargs -0 -n1 node --check
+
+      - name: Unit tests
+        run: npm test
+
+  database:
+    name: Database (SQL Server 2022)
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: CiOnly_Passw0rd!2026
+          MSSQL_PID: Developer
+        ports:
+          - 1433:1433
+    env:
+      DB_SERVER: localhost
+      DB_PORT: "1433"
+      DB_NAME: TouristGuide
+      DB_USER: sa
+      DB_PASSWORD: CiOnly_Passw0rd!2026
+      DB_ENCRYPT: "false"
+      DB_TRUST_CERT: "true"
+      DB_USE_WINDOWS_AUTH: "false"
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install sqlcmd
+        run: |
+          curl -sSL -o sqlcmd.tar.bz2 https://github.com/microsoft/go-sqlcmd/releases/download/v1.8.2/sqlcmd-linux-amd64.tar.bz2
+          mkdir -p "$RUNNER_TEMP/sqlcmd"
+          tar -xjf sqlcmd.tar.bz2 -C "$RUNNER_TEMP/sqlcmd"
+          echo "$RUNNER_TEMP/sqlcmd" >> "$GITHUB_PATH"
+
+      - name: Wait for SQL Server
+        run: |
+          for i in $(seq 1 40); do
+            if sqlcmd -S localhost -U sa -P "$DB_PASSWORD" -C -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server is ready"; exit 0
+            fi
+            sleep 3
+          done
+          echo "SQL Server did not start in time"; exit 1
+
+      - name: Create database and apply schema
+        run: |
+          sqlcmd -S localhost -U sa -P "$DB_PASSWORD" -C -b -Q "CREATE DATABASE TouristGuide"
+          sqlcmd -S localhost -U sa -P "$DB_PASSWORD" -C -b -d TouristGuide -i ../db/schema.sql
+
+      - name: Run migrations
+        run: |
+          npm run migrate:ui
+          npm run migrate:db-objects
+
+      - name: Seed demo data
+        run: npm run seed
+
+      - name: Check demo data and database objects
+        run: |
+          sqlcmd -S localhost -U sa -P "$DB_PASSWORD" -C -b -d TouristGuide -h -1 -W -Q "
+            SET NOCOUNT ON;
+            IF (SELECT COUNT(*) FROM Users WHERE Email LIKE '%.demo@example.com') < 6 THROW 50001, 'Demo users missing', 1;
+            IF (SELECT COUNT(*) FROM GuideTours) < 4 THROW 50002, 'Demo tours missing', 1;
+            IF (SELECT COUNT(*) FROM Bookings) < 3 THROW 50003, 'Demo bookings missing', 1;
+            IF (SELECT COUNT(*) FROM sys.views) < 5 THROW 50004, 'Views missing', 1;
+            IF (SELECT COUNT(*) FROM sys.procedures) < 4 THROW 50005, 'Procedures missing', 1;
+            IF (SELECT COUNT(*) FROM sys.triggers) < 4 THROW 50006, 'Triggers missing', 1;
+            SELECT 'Database checks passed';"
+
+  deploy:
+    name: Deploy
+    needs: [client, server, database]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/var/www/wanderguides' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download client bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: client-dist
+          path: client/dist
+
+      - name: Package release
+        run: |
+          tar -czf release.tar.gz \
+            --exclude='server/node_modules' --exclude='server/.env' \
+            server db client/dist package.json
+
+      - name: Set up SSH key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload and restart
+        run: |
+          scp -i ~/.ssh/deploy_key release.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:/tmp/wanderguides-release.tar.gz"
+          ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$DEPLOY_PATH" <<'EOF'
+            set -euo pipefail
+            DEPLOY_PATH="$1"
+            mkdir -p "$DEPLOY_PATH"
+            tar -xzf /tmp/wanderguides-release.tar.gz -C "$DEPLOY_PATH"
+            rm /tmp/wanderguides-release.tar.gz
+            cd "$DEPLOY_PATH/server"
+            npm ci --omit=dev
+            npm run migrate:ui
+            npm run migrate:db-objects
+            pm2 restart wanderguides-api || pm2 start server.js --name wanderguides-api
+          EOF
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
